@@ -1,0 +1,109 @@
+let in = `57
+57
+55
+57
+76
+78
+57
+45
+43
+78
+43
+76
+43
+78
+57
+45
+57
+76
+43
+43
+76`;
+
+record TmostCommon = {
+  one: (Int64, Int64),
+  two: (Int64, Int64),
+  three: (Int64, Int64)
+};
+
+let parse ==>
+  :>String.tokens(c=> c == '\n')
+  :>Result.debug
+  :>List.filterMap(
+    =>:>Int64.fromString
+    :>Result.toOption
+  );
+
+let rec updateSecondAt = (i:Int64, newB, xs) => {
+  match(i, xs) {
+    (_, []) => [],
+    (0, [(Var(a), _), ..rest]) => [(a, newB), ..rest],
+    (Var(n), [head, ..rest]) => {
+      if (n < 0) { xs } else { [head, ..updateSecondAt((n - 1,newB,rest))] }
+    }
+  }
+};
+
+let topThree = (xs, least) => {
+  let baseline = if (least) { Int64.maximum } else { Int64.minimum };
+  let empty = (0, baseline);
+  let better = (a: Int64, b: Int64) =>
+    if (least) { a < b } else { a > b };
+  let rank = (item, top) => {
+    let (_, count) = item;
+    let (_, c1) = top.one;
+    let (_, c2) = top.two;
+    let (_, c3) = top.three;
+    match {
+      =(better(count, c1)) => TmostCommon(item, top.one, top.two),
+      =(better(count, c2)) => TmostCommon(top.one, item, top.two),
+      =(better(count, c3)) => TmostCommon(top.one, top.two, item),
+      _ => top
+    } true
+  };
+  List.foldLeft(xs, TmostCommon(empty, empty, empty), rank)
+};
+
+let find3mostC = (l:List<Int64>, least): TmostCommon => {
+  let rec walker = (l, lUnique:List<(Int64,Int64)>) => {
+    let existsFirst = (i, xs) => {
+      let rec loop = match {
+        (_, []) => { None },
+        (Var(idx), [(Var(x), _), ..rest]) => {
+          if (x == i) { Some(idx) } else {loop(idx + 1, rest)}
+        }
+      };
+      loop(0,xs)
+    };
+    match (l) {
+      [x, ..xs] => {
+        let ye = existsFirst(x, lUnique);
+        let lUnique 
+          = match(ye) { 
+            None => {
+              //new number so start counting it
+              List.append(lUnique, [(x,1)])
+            }, 
+            Some(i)=> {
+              //same number already appeared so update it
+              let (_, prev) = List.at(lUnique,i):>Result.debug;
+              updateSecondAt(i,prev+1,lUnique)
+            }
+          };
+        walker(xs,lUnique)
+      },
+      _ => lUnique
+    } 
+  };
+  let l = walker(l,[]);
+  topThree(l, least)
+};
+let mult = t:TmostCommon => {
+  let (one, _) = t.one 
+  and (two, _) = t.two 
+  and (three, _) = t.three;
+  one * two * three
+};
+from "d1in.wm" import {in};
+in:>parse:>find3mostC(false):>mult;
+in:>parse:>find3mostC(true):>mult;
