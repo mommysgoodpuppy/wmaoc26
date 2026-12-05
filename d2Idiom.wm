@@ -1,0 +1,24 @@
+from "./d2in.wm" import { in };
+
+// Positions on the repeating ROYGBV ring; red starts at position 6.
+let parse ==> :> String.toList :> List.filterMap(match {
+  "r" => Some(6: Int64), "o" => Some(1), "y" => Some(2),
+  "g" => Some(3), "b" => Some(4), "v" => Some(5),
+  _ => None
+});
+
+let travel = program => {
+  let (_, distance) = List.foldLeft(program, (6: Int64, 0: Int64), (next, (current, total)) => {
+    // Always advance: visiting the same color again costs a full lap.
+    (next, total + 1 + (next - current + 5) mod 6)
+  });
+  distance
+};
+
+// Six fixed buckets give the same descending order without JS interop.
+let sortProg = program => [(6: Int64), 5, 4, 3, 2, 1]
+  :> List.concatMap(color => List.filter(program, value => value == color));
+
+let program = parse(in);
+travel(program);
+travel(sortProg(program));

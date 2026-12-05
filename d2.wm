@@ -1,0 +1,96 @@
+let in = `roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv`;
+
+type Light = | R | O | Y | G | B | V;
+type Tape<Light> = | Tape<Light, Int64 -> Tape<Light>>;
+
+// tape gen
+let cycle = (xs) => {
+  let rec loop = (t, i) => {
+    match(t, i) {
+      ([], 0) => { loop(xs, 0) },
+      ([y, ..ys], 0) => {
+        Tape(y, (i) => { loop(ys, i) })
+      },
+      ([], Var(i)) => loop (xs, i),
+      ([_, ..xs], Var(i)) => {
+        if (i<0) {Panic "x"} else{
+          loop (xs, i-1)
+        }
+      }
+    } 
+  };
+  loop(xs,0)
+};
+let read = match {
+  Tape(x, _) => { x }
+};
+let step = (tape, i:Int64) => {
+  match (i) {
+    =(0)=>tape,
+    _=>{ match (tape) {Tape(_, next) => { next(i-1) }}}
+  }
+};
+
+let map = cycle([R, O, Y, G, B, V]);
+
+let travel = (tape, program) => {
+  let rec findocc = (tape, in:Light, i) => {
+    let i = i+1;
+    let nTape = step(tape,i);
+    let light = read nTape;
+    if (light == in) {
+      (nTape, (i))
+    } else {
+      findocc (tape, in,i)
+    }
+  };
+  
+  let rec buildAns = (tape, program, ans)=> {
+    match (program) {
+      [x, ..xs] => {
+        let (t, res) = findocc(tape, x, 0);
+        buildAns(t, xs, List.append(ans, [res]))
+      },
+      _ => ans
+    }
+  };
+  buildAns(tape, program, []):>List.sumWith(Int64.math)
+};
+from js.global("Array.prototype.toSorted") import unsafe {
+  call as sortedArray: (Js.Array<a>, (a, a) -> Real64) -> Js.Array<a>
+};
+let sortProg = (p) => {
+  let remapToW = match(l) => {
+    R=>6,O=>1,Y=>2,
+    G=>3,B=>4,V=>5,
+  };
+  let remapToL = match(l) => {
+    1=>O, 4=>B, 5=>V, 
+    6=>R, 3=>G, 2=>Y, _=>Panic "wtf"  
+  };
+  let numerized = List.map(p,remapToW);
+  let s = sortedArray(Js.Array.fromList(numerized), 
+    (a, b) => if (a > b) { -1.0 } 
+      else { if (a < b) { 1.0 } 
+        else { 0.0 } }) 
+    :> Js.Array.toList;
+  s:>List.map(remapToL)
+};
+
+let programx = [V,R,V,B,V,G];
+sortProg programx;
+from "./d2in.wm" import {in};
+let program = String.toList(in)
+  :> List.filterMap(
+    match {
+      "r"=>Some(R),
+      "o"=>Some(O),
+      "y"=>Some(Y),
+      "g"=>Some(G),
+      "b"=>Some(B),
+      "v"=>Some(V),
+      _ => None
+    }
+  );
+travel (map, program);
+travel (map, sortProg(program));
